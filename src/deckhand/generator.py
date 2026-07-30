@@ -20,7 +20,9 @@ For the word you are given, produce:
 inflected form, use the dictionary form.
 - pos: the part of speech of the most common sense (verb, noun, adjective, \
 adverb, phrase, ...).
-- ipa: IPA transcription in British English, wrapped in forward slashes.
+- ipa: IPA transcription in British English, wrapped in forward slashes. Use \
+the Gimson conventions that Oxford and Cambridge dictionaries follow: the DRESS \
+vowel is /e/, never /ɛ/ — write /ˈtelɪskəʊp/, not /ˈtɛlɪskəʊp/.
 - definition: one clear sentence defining the most common sense. Use plain \
 language. Do not repeat the headword inside the definition.
 - example1 and example2: two natural sentences using the word, in different \
@@ -45,7 +47,10 @@ CARD_SCHEMA: dict[str, Any] = {
     "properties": {
         "word": {"type": "string", "description": "The headword in its dictionary form."},
         "pos": {"type": "string", "description": "Part of speech, e.g. verb, noun, adjective."},
-        "ipa": {"type": "string", "description": "British English IPA, in slashes."},
+        "ipa": {
+            "type": "string",
+            "description": "British English IPA, in slashes, Gimson style (/e/, not /ɛ/).",
+        },
         "definition": {"type": "string", "description": "One-sentence English definition."},
         "example1": {
             "type": "string",
