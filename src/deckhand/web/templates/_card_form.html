@@ -41,6 +41,6 @@
     <button type="submit">Add to Anki</button>
     <button type="button" class="ghost"
             hx-post="/generate" hx-target="#panel"
-            hx-vals='{"word": {{ card.word | tojson }}, "context": {{ card.source | tojson }}, "force": "true"}'>Redraft</button>
+            hx-vals='{"word": {{ card.word | tojson }}, "context": {{ card.source | tojson }}, "model": {{ model | tojson }}, "force": "true"}'>Redraft</button>
   </div>
 </form>

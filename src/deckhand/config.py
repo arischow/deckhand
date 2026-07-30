@@ -1,6 +1,13 @@
 import os
 from dataclasses import dataclass
 
+# Models the UI offers, in display order. Keys are the IDs handed to the SDK.
+CLAUDE_MODELS = {
+    "claude-opus-4-8": "Opus 4.8",
+    "claude-sonnet-5": "Sonnet 5",
+    "claude-haiku-4-5": "Haiku 4.5",
+}
+
 
 @dataclass(frozen=True)
 class Settings:
