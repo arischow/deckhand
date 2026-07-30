@@ -19,6 +19,30 @@
   </div>
 
   <div class="field">
+    <label>Pronunciation</label>
+    {% for accent in ["uk", "us"] %}
+      {% if audio[accent] %}
+        <div class="audio-row">
+          <span class="accent">{{ accent | upper }}</span>
+          <audio src="{{ audio[accent] }}" preload="none" controls></audio>
+        </div>
+        <input type="hidden" name="audio_{{ accent }}" value="{{ audio[accent] }}">
+      {% endif %}
+    {% endfor %}
+    {% if audio.uk and audio.us %}
+      <p class="hint">Both recordings go into Anki with the card.</p>
+    {% elif audio.uk %}
+      <p class="hint">A British recording &mdash; no American one exists for this word.</p>
+    {% elif audio.us %}
+      <p class="hint">An American recording only &mdash; the card will speak the British
+        side with Anki&rsquo;s own voice.</p>
+    {% else %}
+      <p class="hint">No recording for this word &mdash; the card will speak it with
+        Anki&rsquo;s own British voice.</p>
+    {% endif %}
+  </div>
+
+  <div class="field">
     <label for="f-definition">Definition</label>
     <textarea id="f-definition" name="definition" required>{{ card.definition }}</textarea>
   </div>

@@ -32,6 +32,8 @@ def test_optional_fields_default_to_empty_strings():
         "Example1": "",
         "Example2": "",
         "Source": "",
+        "AudioUK": "",
+        "AudioUS": "",
     }
 
 
