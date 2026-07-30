@@ -1,3 +1,5 @@
+import base64
+import re
 from typing import Any
 
 import httpx
@@ -18,6 +20,8 @@ CARD_CSS = """\
 .pos { color: #888; font-style: italic; }
 .ipa { color: #666; font-family: "Charis SIL", "Doulos SIL", serif; }
 .definition { margin: 16px 0; }
+.audio { margin: 4px 0 2px; }
+.accent { color: #888; font-size: 12px; letter-spacing: .08em; margin-right: 6px; }
 .example { color: #444; font-size: 17px; text-align: left; margin: 6px 0; }
 .example b { color: #7a4a2b; }
 .source { color: #999; font-size: 14px; font-style: italic; text-align: left; margin-top: 14px; }
@@ -36,18 +40,33 @@ CARD_CSS = """\
 
 RECOGNITION_FRONT = '<div class="word">{{Word}}</div>'
 
+# The audio lines below appear on the answer side of both cards, next to the
+# IPA: a card that played the word on its own front would be answering itself.
+#
+# British always plays. Wiktionary has no British recording for plenty of
+# words, and there the card asks Anki to speak the word instead, which keeps
+# every card's pronunciation matching its British IPA. {{tts}} needs Anki
+# 2.1.20+ and a system voice for en_GB; where there is none, Anki says so on
+# the card and filling AudioUK in by hand is the fix.
+#
+# American plays only when a real recording exists — it is the useful contrast
+# for words like "schedule", not something worth synthesising.
 RECOGNITION_BACK = """\
 {{FrontSide}}
 <hr id=answer>
 <div class="pos">{{POS}}</div>
 <div class="ipa">{{IPA}}</div>
+{{#AudioUK}}<div class="audio"><span class="accent">UK</span>{{AudioUK}}</div>{{/AudioUK}}
+{{^AudioUK}}<div class="audio"><span class="accent">UK</span>{{tts en_GB:Word}}</div>{{/AudioUK}}
+{{#AudioUS}}<div class="audio"><span class="accent">US</span>{{AudioUS}}</div>{{/AudioUS}}
 <div class="definition">{{Definition}}</div>
 <div class="example">{{Example1}}</div>
 <div class="example">{{Example2}}</div>
 {{#Source}}<div class="source">{{Source}}</div>{{/Source}}
 """
 
-# Source is absent here on purpose: it contains the word being asked for.
+# Source and the audio are absent here on purpose: both give away the word
+# being asked for, one in writing and one out loud.
 PRODUCTION_FRONT = """\
 <div class="production">
 <div class="pos">{{POS}}</div>
@@ -63,6 +82,9 @@ PRODUCTION_BACK = """\
 <hr id=answer>
 <div class="word">{{Word}}</div>
 <div class="ipa">{{IPA}}</div>
+{{#AudioUK}}<div class="audio"><span class="accent">UK</span>{{AudioUK}}</div>{{/AudioUK}}
+{{^AudioUK}}<div class="audio"><span class="accent">UK</span>{{tts en_GB:Word}}</div>{{/AudioUK}}
+{{#AudioUS}}<div class="audio"><span class="accent">US</span>{{AudioUS}}</div>{{/AudioUS}}
 <div class="example">{{Example1}}</div>
 <div class="example">{{Example2}}</div>
 {{#Source}}<div class="source">{{Source}}</div>{{/Source}}
@@ -80,6 +102,19 @@ class AnkiError(RuntimeError):
 
 class AnkiUnavailableError(AnkiError):
     """Anki is not running, or AnkiConnect is not listening."""
+
+
+def media_filename(word: str, accent: str, extension: str) -> str:
+    """Name the media file for one of ``word``'s recordings.
+
+    Anki's media folder is flat and shared with the rest of the collection, so
+    the name is prefixed and reduced to characters that need no escaping in a
+    filename or in the ``[sound:...]`` tag. It is derived from the word rather
+    than made unique, so re-adding a word replaces its recordings instead of
+    leaving a second copy behind.
+    """
+    slug = re.sub(r"[^a-z0-9]+", "-", word.lower()).strip("-")
+    return f"deckhand-{slug or 'word'}-{accent}.{extension}"
 
 
 def _escape_search(value: str) -> str:
@@ -203,6 +238,18 @@ class AnkiClient:
             await self._invoke(
                 "updateModelStyling", model={"name": self.model_name, "css": CARD_CSS}
             )
+
+    async def store_audio(self, word: str, accent: str, extension: str, data: bytes) -> str:
+        """Put a recording in Anki's media folder; return the field value for it.
+
+        storeMediaFile replaces a file of the same name, so this is safe to
+        repeat for a word whose card is being redrafted.
+        """
+        filename = media_filename(word, accent, extension)
+        await self._invoke(
+            "storeMediaFile", filename=filename, data=base64.b64encode(data).decode()
+        )
+        return f"[sound:{filename}]"
 
     async def find_notes(self, word: str) -> list[int]:
         query = f'"note:{_escape_search(self.model_name)}" "Word:{_escape_search(word)}"'

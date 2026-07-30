@@ -10,6 +10,7 @@ from deckhand.anki import AnkiClient, AnkiError, AnkiUnavailableError
 from deckhand.config import CLAUDE_MODELS, load_settings
 from deckhand.generator import GenerationError, generate_card
 from deckhand.models import Card
+from deckhand.pronunciation import fetch_audio, find_audio
 
 HERE = Path(__file__).parent
 
@@ -90,7 +91,33 @@ async def generate(
         return _error(request, str(exc))
 
     card.source = context
-    return templates.TemplateResponse(request, "_card_form.html", {"card": card, "model": model})
+    # Look the recordings up under the headword Claude settled on: the learner
+    # may have typed "replenished", and the dictionary only has "replenish".
+    audio = await find_audio(card.word) if settings.audio else {}
+    return templates.TemplateResponse(
+        request, "_card_form.html", {"card": card, "model": model, "audio": audio}
+    )
+
+
+async def _attach_audio(card: Card, urls: dict[str, str]) -> None:
+    """Move the drafted recordings into Anki's media folder and onto the card.
+
+    Downloading is left until the card is actually added, so a draft the
+    learner throws away costs nothing. A recording that fails to download
+    leaves its field empty: the British side then falls back to Anki's own
+    voice, and losing the American one costs the card nothing.
+    """
+    stored = {}
+    for accent, url in urls.items():
+        if not url:
+            continue
+        recording = await fetch_audio(url)
+        if recording is not None:
+            extension, data = recording
+            stored[accent] = await anki.store_audio(card.word, accent, extension, data)
+
+    card.audio_uk = stored.get("uk", "")
+    card.audio_us = stored.get("us", "")
 
 
 @app.post("/add", response_class=HTMLResponse)
@@ -103,6 +130,8 @@ async def add(
     example1: Annotated[str, Form()] = "",
     example2: Annotated[str, Form()] = "",
     source: Annotated[str, Form()] = "",
+    audio_uk: Annotated[str, Form()] = "",
+    audio_us: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
     try:
         card = Card(
@@ -122,6 +151,8 @@ async def add(
         can_add, reason = await anki.can_add(card)
         if not can_add:
             return _error(request, reason or "Anki refused this note.")
+        if settings.audio:
+            await _attach_audio(card, {"uk": audio_uk, "us": audio_us})
         await anki.add_note(card)
     except AnkiError as exc:
         return _error(request, str(exc))
