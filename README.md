@@ -87,13 +87,14 @@ All optional — see `.env.example`. Values are read from the environment.
 |---|---|
 | `DECKHAND_DECK` | `Deckhand` |
 | `DECKHAND_MODEL_NAME` | `Deckhand English` |
-| `DECKHAND_MODEL` | `claude-opus-4-8` |
+| `DECKHAND_MODEL` | `claude-haiku-4-5` |
 | `ANKI_CONNECT_URL` | `http://127.0.0.1:8765` |
 | `PORT` | `8000` |
 
-Generation runs on your Claude Code subscription rather than API billing. If you
-start hitting rate limits, `DECKHAND_MODEL=claude-sonnet-5` is the lever — the
-task is simple enough that it costs nothing in quality.
+Generation runs on your Claude Code subscription rather than API billing. The
+default is the cheapest model because the task is simple enough that it costs
+nothing in quality; the picker on the page can reach for Sonnet 5 or Opus 5 per
+draft if a stubborn word needs it.
 
 ## Development
 
