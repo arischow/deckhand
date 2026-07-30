@@ -31,16 +31,40 @@ On the first successful add, deckhand creates a `Deckhand` deck and a
 
 ## Cards
 
+Each note produces **two cards**, one per retrieval direction. Recognition
+practice alone builds reading vocabulary but not the ability to come up with
+the word while writing or speaking — the two skills need separate practice.
+
+| Card | Front | Back |
+|---|---|---|
+| Recognition | the word | POS, IPA, definition, examples |
+| Production | definition + examples with the word blanked out | the word, IPA, full examples |
+
+The fields:
+
 | Field | Example |
 |---|---|
 | `Word` | replenish |
 | `POS` | verb |
 | `IPA` | /rɪˈplenɪʃ/ |
 | `Definition` | to fill something up again after it has been used or emptied |
-| `Example1` | Allow me to replenish your glass. |
-| `Example2` | The team replenished its supplies before the second leg. |
+| `Example1` | `Allow me to <b>replenish</b> your glass.` |
+| `Example2` | `The team <b>replenished</b> its supplies before the second leg.` |
+
+The word inside each example is wrapped in `<b></b>`. On the recognition back
+that renders as a highlight; on the production front the same span becomes the
+blank. An example without the marker is hidden on the production front so it
+never gives the answer away.
+
+Notes added before this template existed grow a production card automatically
+on the next add, but their examples have no markers — edit them in Anki and
+bold the word to get the blanks.
 
 Notes are tagged `deckhand`, so `tag:deckhand` finds everything this tool added.
+
+**Tip:** enable *Bury new siblings* and *Bury review siblings* in the deck
+options. Otherwise both directions of the same word can land in one session,
+and the second card is answered from short-term memory instead of recall.
 
 ## Configuration
 

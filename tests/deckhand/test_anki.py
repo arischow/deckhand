@@ -57,17 +57,51 @@ async def test_ensure_schema_creates_the_note_type_when_missing(client):
         assert b'"createDeck"' in actions[0]
         assert b'"modelNames"' in actions[1]
         assert b'"createModel"' in actions[2]
+        assert b'"Recognition"' in actions[2]
+        assert b'"Production"' in actions[2]
 
 
-async def test_ensure_schema_skips_create_model_when_it_already_exists(client):
+async def test_ensure_schema_leaves_a_complete_model_alone(client):
     # createModel raises "Model name already exists" on a repeat call, so the
     # existence check has to actually short-circuit.
     with respx.mock:
-        route = respx.post(URL).mock(side_effect=[ok(1), ok(["Basic", "Deckhand English"])])
+        templates = {"Recognition": {}, "Production": {}}
+        route = respx.post(URL).mock(
+            side_effect=[ok(1), ok(["Basic", "Deckhand English"]), ok(templates)]
+        )
 
         await client.ensure_schema()
 
-        assert route.call_count == 2
+        assert route.call_count == 3
+        assert b'"modelTemplates"' in route.calls[2].request.read()
+
+
+async def test_ensure_schema_adds_missing_templates_to_an_older_model(client):
+    # An install from before the Production template has a model with only the
+    # Recognition card; the template must be added in place, not skipped.
+    with respx.mock:
+        route = respx.post(URL).mock(
+            side_effect=[
+                ok(1),
+                ok(["Deckhand English"]),
+                ok({"Recognition": {}}),
+                ok(None),
+                ok({"css": ".card { color: pink; } /* hand edit */"}),
+                ok(None),
+            ]
+        )
+
+        await client.ensure_schema()
+
+        actions = [call.request.read() for call in route.calls]
+        assert b'"modelTemplateAdd"' in actions[3]
+        assert b'"Production"' in actions[3]
+        assert b'"modelStyling"' in actions[4]
+        # New rules are appended to the live styling, never replacing it, so
+        # css customised by hand inside Anki survives the migration.
+        styling = httpx.Response(200, content=actions[5]).json()["params"]["model"]["css"]
+        assert styling.startswith(".card { color: pink; } /* hand edit */")
+        assert ".production" in styling
 
 
 async def test_add_note_payload_shape(client, card):

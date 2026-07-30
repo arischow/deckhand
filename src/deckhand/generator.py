@@ -1,3 +1,4 @@
+import re
 from typing import Any
 
 from claude_agent_sdk import (
@@ -23,7 +24,10 @@ adverb, phrase, ...).
 - definition: one clear sentence defining the most common sense. Use plain \
 language. Do not repeat the headword inside the definition.
 - example1 and example2: two natural sentences using the word, in different \
-contexts. Keep them under 15 words each.
+contexts. Keep them under 15 words each. Wrap the word, in whatever form it \
+takes in the sentence, in <b></b> tags: "She <b>replenished</b> the fridge." \
+The rest of each sentence must give enough context to guess the word when it \
+is blanked out.
 
 If the word has several distinct common senses, card the most frequent one.\
 """
@@ -35,8 +39,14 @@ CARD_SCHEMA: dict[str, Any] = {
         "pos": {"type": "string", "description": "Part of speech, e.g. verb, noun, adjective."},
         "ipa": {"type": "string", "description": "British English IPA, in slashes."},
         "definition": {"type": "string", "description": "One-sentence English definition."},
-        "example1": {"type": "string", "description": "First example sentence."},
-        "example2": {"type": "string", "description": "Second example sentence."},
+        "example1": {
+            "type": "string",
+            "description": "First example sentence, the word wrapped in <b></b>.",
+        },
+        "example2": {
+            "type": "string",
+            "description": "Second example sentence, the word wrapped in <b></b>.",
+        },
     },
     "required": ["word", "pos", "ipa", "definition", "example1", "example2"],
     "additionalProperties": False,
@@ -45,6 +55,18 @@ CARD_SCHEMA: dict[str, Any] = {
 
 class GenerationError(RuntimeError):
     """Claude could not produce a usable card."""
+
+
+def _mark_word(example: str, word: str) -> str:
+    """Bold the headword if Claude forgot the <b></b> markers.
+
+    The production card blanks out the <b> span, so an unmarked example would
+    spell out the answer. Only an exact whole-word match is attempted; an
+    inflected form stays unmarked and the card template hides that example.
+    """
+    if not example or "<b>" in example:
+        return example
+    return re.sub(rf"\b({re.escape(word)})\b", r"<b>\1</b>", example, count=1, flags=re.IGNORECASE)
 
 
 def _build_options(model: str) -> ClaudeAgentOptions:
@@ -93,6 +115,13 @@ async def generate_card(word: str, model: str) -> Card:
         raise GenerationError("Claude returned no structured output.")
 
     try:
-        return Card.model_validate(payload)
+        card = Card.model_validate(payload)
     except ValidationError as exc:
         raise GenerationError(f"Claude returned an unusable card: {exc}") from exc
+
+    return card.model_copy(
+        update={
+            "example1": _mark_word(card.example1, card.word),
+            "example2": _mark_word(card.example2, card.word),
+        }
+    )
