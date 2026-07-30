@@ -61,8 +61,16 @@ button:hover { filter: brightness(1.1); }
 .note.ok { border-left-color: var(--ok); }
 .note p { margin: 0; }
 .note p + p { margin-top: .5rem; }
-.htmx-request #spin { visibility: visible; }
-#spin { visibility: hidden; color: var(--muted); font-size: .8125rem; }
+.working { display: none; align-items: center; gap: .55rem;
+  color: var(--muted); font-size: .875rem; margin: 1rem 0 0; }
+.working.htmx-request { display: flex; }
+.spinner { width: .9rem; height: .9rem; flex: none; border-radius: 50%;
+  border: 2px solid var(--line); border-top-color: var(--accent);
+  animation: rotate .7s linear infinite; }
+@keyframes rotate { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+#panel { transition: opacity .15s ease; }
+#panel.htmx-request { opacity: .45; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -79,14 +87,27 @@ button:hover { filter: brightness(1.1); }
     <span>&middot;</span><span>{{ claude_model }}</span>
   </div>
 
-  <form class="search" hx-post="/generate" hx-target="#panel" hx-disabled-elt="find button">
+  <form class="search" hx-post="/generate" hx-target="#panel"
+        hx-disabled-elt="find button" hx-indicator="#spin, #panel">
     <input type="text" id="word" name="word" placeholder="a word, e.g. replenish"
            autocomplete="off" autofocus required>
     <button type="submit">Draft</button>
   </form>
-  <p id="spin">Asking Claude&hellip;</p>
+  <p id="spin" class="working" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>Asking Claude to draft <strong id="spin-word">your card</strong>&hellip;
+      usually takes a few seconds.</span>
+  </p>
 
   <div id="panel"></div>
 </main>
+<script>
+  document.body.addEventListener("htmx:configRequest", function (e) {
+    if (e.detail.path !== "/generate") return;
+    var word = (e.detail.parameters.word || "").trim();
+    document.getElementById("spin-word").textContent =
+      word ? "“" + word + "”" : "your card";
+  });
+</script>
 </body>
 </html>
