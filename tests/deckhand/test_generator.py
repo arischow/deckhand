@@ -10,8 +10,8 @@ PAYLOAD = {
     "pos": "verb",
     "ipa": "/rɪˈplenɪʃ/",
     "definition": "to fill something up again",
-    "example1": "Allow me to replenish your glass.",
-    "example2": "We replenished our stocks.",
+    "example1": "Allow me to <b>replenish</b> your glass.",
+    "example2": "We <b>replenished</b> our stocks.",
 }
 
 
@@ -50,6 +50,31 @@ async def test_returns_a_validated_card():
 
     assert card.word == "replenish"
     assert card.definition == "to fill something up again"
+    assert card.example1 == "Allow me to <b>replenish</b> your glass."
+
+
+async def test_unmarked_headword_gets_bolded_as_a_fallback():
+    # The production card blanks the <b> span, so an example Claude forgot to
+    # mark would spell out the answer.
+    payload = PAYLOAD | {
+        "example1": "Please replenish the water tank.",
+        "example2": "Replenish your energy with a nap.",
+    }
+    with patch("deckhand.generator.query", fake_query(result_message(structured_output=payload))):
+        card = await generate_card("replenish", "claude-opus-4-8")
+
+    assert card.example1 == "Please <b>replenish</b> the water tank."
+    assert card.example2 == "<b>Replenish</b> your energy with a nap."
+
+
+async def test_unmarked_inflected_form_is_left_alone():
+    # "replenished" is not an exact match for the headword; the card template
+    # hides an unmarked example, which is safer than bolding the wrong span.
+    payload = PAYLOAD | {"example2": "We replenished our stocks."}
+    with patch("deckhand.generator.query", fake_query(result_message(structured_output=payload))):
+        card = await generate_card("replenish", "claude-opus-4-8")
+
+    assert card.example2 == "We replenished our stocks."
 
 
 async def test_context_is_passed_through_in_the_prompt():
