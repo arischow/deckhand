@@ -33,10 +33,15 @@
   </div>
   <p class="hint">Keep the word wrapped in &lt;b&gt;&lt;/b&gt; &mdash; the production card turns that span into the blank.</p>
 
+  <div class="field">
+    <label for="f-source">Source &mdash; where you met it</label>
+    <textarea id="f-source" name="source">{{ card.source }}</textarea>
+  </div>
+
   <div class="actions">
     <button type="submit">Add to Anki</button>
     <button type="button" class="ghost"
             hx-post="/generate" hx-target="#panel"
-            hx-vals='{"word": {{ card.word | tojson }}, "force": "true"}'>Redraft</button>
+            hx-vals='{"word": {{ card.word | tojson }}, "context": {{ card.source | tojson }}, "force": "true"}'>Redraft</button>
   </div>
 </form>

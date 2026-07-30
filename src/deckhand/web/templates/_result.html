@@ -4,6 +4,8 @@
 <script>
   (function () {
     const input = document.getElementById("word");
+    const context = document.getElementById("context");
+    if (context) { context.value = ""; }
     if (input) { input.value = ""; input.focus(); }
   })();
 </script>

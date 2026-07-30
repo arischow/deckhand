@@ -77,6 +77,34 @@ async def test_unmarked_inflected_form_is_left_alone():
     assert card.example2 == "We replenished our stocks."
 
 
+async def test_context_is_passed_through_in_the_prompt():
+    prompts = []
+
+    async def capturing_query(*, prompt, options=None, transport=None):
+        prompts.append(prompt)
+        yield result_message()
+
+    with patch("deckhand.generator.query", capturing_query):
+        await generate_card(
+            "replenish", "claude-opus-4-8", context="  We must replenish the aquifer.  "
+        )
+
+    assert prompts == ["replenish\n\nContext:\nWe must replenish the aquifer."]
+
+
+async def test_no_context_means_a_bare_word_prompt():
+    prompts = []
+
+    async def capturing_query(*, prompt, options=None, transport=None):
+        prompts.append(prompt)
+        yield result_message()
+
+    with patch("deckhand.generator.query", capturing_query):
+        await generate_card("replenish", "claude-opus-4-8")
+
+    assert prompts == ["replenish"]
+
+
 async def test_rejects_a_blank_word():
     with pytest.raises(GenerationError, match="No word given"):
         await generate_card("   ", "claude-opus-4-8")

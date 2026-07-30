@@ -19,12 +19,8 @@ CARD_CSS = """\
 .ipa { color: #666; font-family: "Charis SIL", "Doulos SIL", serif; }
 .definition { margin: 16px 0; }
 .example { color: #444; font-size: 17px; text-align: left; margin: 6px 0; }
-"""
-
-# Kept apart from CARD_CSS so migration can append it to the live styling
-# instead of replacing it — the note type may carry hand edits made in Anki.
-PRODUCTION_CSS = """\
 .example b { color: #7a4a2b; }
+.source { color: #999; font-size: 14px; font-style: italic; text-align: left; margin-top: 14px; }
 
 /* The production front turns the <b>-marked word into a blank. */
 .production .example b { font-size: 0; }
@@ -48,8 +44,10 @@ RECOGNITION_BACK = """\
 <div class="definition">{{Definition}}</div>
 <div class="example">{{Example1}}</div>
 <div class="example">{{Example2}}</div>
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}
 """
 
+# Source is absent here on purpose: it contains the word being asked for.
 PRODUCTION_FRONT = """\
 <div class="production">
 <div class="pos">{{POS}}</div>
@@ -67,6 +65,7 @@ PRODUCTION_BACK = """\
 <div class="ipa">{{IPA}}</div>
 <div class="example">{{Example1}}</div>
 <div class="example">{{Example2}}</div>
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}
 """
 
 CARD_TEMPLATES = [
@@ -144,25 +143,65 @@ class AnkiClient:
                 "createModel",
                 modelName=self.model_name,
                 inOrderFields=list(FIELD_NAMES),
-                css=CARD_CSS + "\n" + PRODUCTION_CSS,
+                css=CARD_CSS,
                 cardTemplates=CARD_TEMPLATES,
             )
             return
 
-        # A model created before a template existed lacks it; adding it in
-        # place makes Anki generate the new card for every existing note.
-        current = await self._invoke("modelTemplates", modelName=self.model_name)
-        missing = [t for t in CARD_TEMPLATES if t["Name"] not in current]
-        if not missing:
-            return
-        for template in missing:
-            await self._invoke("modelTemplateAdd", modelName=self.model_name, template=template)
+        # A note type from an older deckhand is made to match the code in
+        # place. Fields first: templates may reference the new fields.
+        await self._migrate_fields()
+        await self._migrate_templates()
+        await self._migrate_styling()
 
-        styling = await self._invoke("modelStyling", modelName=self.model_name)
-        if ".production" not in styling["css"]:
+    async def _migrate_fields(self) -> None:
+        """Bring a note type from an older deckhand up to the current field set.
+
+        addNote fails if the payload carries a field the note type does not
+        have, so fields added to FIELD_NAMES after a user's first run must be
+        added to their existing note type too. Existing notes get the new
+        field with an empty value.
+        """
+        fields = await self._invoke("modelFieldNames", modelName=self.model_name)
+        missing = [name for name in FIELD_NAMES if name not in fields]
+        for offset, name in enumerate(missing):
             await self._invoke(
-                "updateModelStyling",
-                model={"name": self.model_name, "css": styling["css"] + "\n" + PRODUCTION_CSS},
+                "modelFieldAdd",
+                modelName=self.model_name,
+                fieldName=name,
+                index=len(fields) + offset,
+            )
+
+    async def _migrate_templates(self) -> None:
+        """Make the card templates match the code.
+
+        Deckhand owns this note type, so a template that drifted from stock —
+        an older release's rendering, or a hand tweak — is overwritten, and a
+        missing one is added, which makes Anki generate its card for every
+        existing note.
+        """
+        current = await self._invoke("modelTemplates", modelName=self.model_name)
+        stale = {
+            t["Name"]: {"Front": t["Front"], "Back": t["Back"]}
+            for t in CARD_TEMPLATES
+            if t["Name"] in current
+            and current[t["Name"]] != {"Front": t["Front"], "Back": t["Back"]}
+        }
+        if stale:
+            await self._invoke(
+                "updateModelTemplates", model={"name": self.model_name, "templates": stale}
+            )
+        for template in CARD_TEMPLATES:
+            if template["Name"] not in current:
+                await self._invoke("modelTemplateAdd", modelName=self.model_name, template=template)
+
+    async def _migrate_styling(self) -> None:
+        """Reset drifted styling — an older release's css, or a hand tweak —
+        back to stock, on the same grounds: deckhand owns this note type."""
+        styling = await self._invoke("modelStyling", modelName=self.model_name)
+        if styling["css"] != CARD_CSS:
+            await self._invoke(
+                "updateModelStyling", model={"name": self.model_name, "css": CARD_CSS}
             )
 
     async def find_notes(self, word: str) -> list[int]:

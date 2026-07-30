@@ -2,8 +2,8 @@ import httpx
 import pytest
 import respx
 
-from deckhand.anki import AnkiClient, AnkiError, AnkiUnavailableError
-from deckhand.models import Card
+from deckhand.anki import CARD_CSS, CARD_TEMPLATES, AnkiClient, AnkiError, AnkiUnavailableError
+from deckhand.models import FIELD_NAMES, Card
 
 URL = "http://127.0.0.1:8765"
 
@@ -63,45 +63,75 @@ async def test_ensure_schema_creates_the_note_type_when_missing(client):
 
 async def test_ensure_schema_leaves_a_complete_model_alone(client):
     # createModel raises "Model name already exists" on a repeat call, so the
-    # existence check has to actually short-circuit.
-    with respx.mock:
-        templates = {"Recognition": {}, "Production": {}}
-        route = respx.post(URL).mock(
-            side_effect=[ok(1), ok(["Basic", "Deckhand English"]), ok(templates)]
-        )
-
-        await client.ensure_schema()
-
-        assert route.call_count == 3
-        assert b'"modelTemplates"' in route.calls[2].request.read()
-
-
-async def test_ensure_schema_adds_missing_templates_to_an_older_model(client):
-    # An install from before the Production template has a model with only the
-    # Recognition card; the template must be added in place, not skipped.
+    # existence check has to short-circuit into the migration checks — and a
+    # fully current model must come out of those untouched.
+    stock_templates = {t["Name"]: {"Front": t["Front"], "Back": t["Back"]} for t in CARD_TEMPLATES}
     with respx.mock:
         route = respx.post(URL).mock(
             side_effect=[
-                ok(1),
-                ok(["Deckhand English"]),
-                ok({"Recognition": {}}),
-                ok(None),
-                ok({"css": ".card { color: pink; } /* hand edit */"}),
-                ok(None),
+                ok(1),  # createDeck
+                ok(["Basic", "Deckhand English"]),  # modelNames
+                ok(list(FIELD_NAMES)),  # modelFieldNames
+                ok(stock_templates),  # modelTemplates
+                ok({"css": CARD_CSS}),  # modelStyling
             ]
         )
 
         await client.ensure_schema()
 
-        actions = [call.request.read() for call in route.calls]
-        assert b'"modelTemplateAdd"' in actions[3]
-        assert b'"Production"' in actions[3]
-        assert b'"modelStyling"' in actions[4]
-        # New rules are appended to the live styling, never replacing it, so
-        # css customised by hand inside Anki survives the migration.
-        styling = httpx.Response(200, content=actions[5]).json()["params"]["model"]["css"]
-        assert styling.startswith(".card { color: pink; } /* hand edit */")
-        assert ".production" in styling
+        assert route.call_count == 5
+        for call in route.calls:
+            body = call.request.read()
+            for action in (b"createModel", b"modelFieldAdd", b"modelTemplateAdd", b"update"):
+                assert action not in body
+
+
+async def test_ensure_schema_upgrades_an_older_note_type_in_place(client):
+    # A note type from the first release has six fields, one card template,
+    # and the original css. One pass must add the Source field (or addNote
+    # carrying a Source value fails), re-render the template it has, add the
+    # Production card, and reset the styling to stock.
+    old_fields = ["Word", "POS", "IPA", "Definition", "Example1", "Example2"]
+    old_recognition = {"Front": "<b>{{Word}}</b>", "Back": "{{Definition}}"}
+    with respx.mock:
+        route = respx.post(URL).mock(
+            side_effect=[
+                ok(1),  # createDeck
+                ok(["Deckhand English"]),  # modelNames
+                ok(old_fields),  # modelFieldNames
+                ok(None),  # modelFieldAdd
+                ok({"Recognition": old_recognition}),  # modelTemplates
+                ok(None),  # updateModelTemplates
+                ok(None),  # modelTemplateAdd
+                ok({"css": ".card { color: pink; }"}),  # modelStyling
+                ok(None),  # updateModelStyling
+            ]
+        )
+
+        await client.ensure_schema()
+
+        assert route.call_count == 9
+        calls = [httpx.Response(200, content=c.request.read()).json() for c in route.calls]
+
+        field_add = calls[3]
+        assert field_add["action"] == "modelFieldAdd"
+        assert field_add["params"]["fieldName"] == "Source"
+        assert field_add["params"]["index"] == len(old_fields)
+
+        templates = calls[5]
+        assert templates["action"] == "updateModelTemplates"
+        # Only templates the model already has are re-rendered here; the
+        # Production card must be added, not updated into existence.
+        assert list(templates["params"]["model"]["templates"]) == ["Recognition"]
+        assert "{{Source}}" in templates["params"]["model"]["templates"]["Recognition"]["Back"]
+
+        template_add = calls[6]
+        assert template_add["action"] == "modelTemplateAdd"
+        assert template_add["params"]["template"]["Name"] == "Production"
+
+        restyle = calls[8]
+        assert restyle["action"] == "updateModelStyling"
+        assert restyle["params"]["model"]["css"] == CARD_CSS
 
 
 async def test_add_note_payload_shape(client, card):

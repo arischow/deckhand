@@ -31,6 +31,7 @@ def test_optional_fields_default_to_empty_strings():
         "Definition": "to fill up again",
         "Example1": "",
         "Example2": "",
+        "Source": "",
     }
 
 

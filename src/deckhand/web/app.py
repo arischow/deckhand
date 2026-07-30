@@ -48,9 +48,11 @@ async def index(request: Request) -> HTMLResponse:
 async def generate(
     request: Request,
     word: Annotated[str, Form()],
+    context: Annotated[str, Form()] = "",
     force: Annotated[bool, Form()] = False,
 ) -> HTMLResponse:
     word = word.strip()
+    context = context.strip()
     if not word:
         return _error(request, "Type a word first.")
 
@@ -59,17 +61,20 @@ async def generate(
     if not force:
         try:
             if await anki.find_notes(word):
-                return templates.TemplateResponse(request, "_duplicate.html", {"word": word})
+                return templates.TemplateResponse(
+                    request, "_duplicate.html", {"word": word, "context": context}
+                )
         except AnkiUnavailableError:
             pass
         except AnkiError as exc:
             return _error(request, str(exc))
 
     try:
-        card = await generate_card(word, settings.claude_model)
+        card = await generate_card(word, settings.claude_model, context=context)
     except GenerationError as exc:
         return _error(request, str(exc))
 
+    card.source = context
     return templates.TemplateResponse(request, "_card_form.html", {"card": card})
 
 
@@ -82,6 +87,7 @@ async def add(
     ipa: Annotated[str, Form()] = "",
     example1: Annotated[str, Form()] = "",
     example2: Annotated[str, Form()] = "",
+    source: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
     try:
         card = Card(
@@ -91,6 +97,7 @@ async def add(
             definition=definition,
             example1=example1,
             example2=example2,
+            source=source,
         )
     except ValueError:
         return _error(request, "A word and a definition are both required.")

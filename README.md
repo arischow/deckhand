@@ -1,7 +1,12 @@
 # deckhand
 
-A local web app for adding English vocabulary cards to Anki. Type a word, Claude
-drafts the card, you edit it, one click sends it to Anki.
+A local web app for adding English vocabulary cards to Anki. Type a word —
+ideally with the sentence where you met it — Claude drafts the card, you edit
+it, one click sends it to Anki.
+
+Pasting the encounter sentence matters: it becomes the card's first example and
+pins which sense gets carded, so the card keeps the memory hook of where you
+actually met the word instead of a generic invented example.
 
 ```
 browser ──HTMX──> FastAPI ──┬── claude CLI     (card generation)
@@ -50,15 +55,23 @@ The fields:
 | `Definition` | to fill something up again after it has been used or emptied |
 | `Example1` | `Allow me to <b>replenish</b> your glass.` |
 | `Example2` | `The team <b>replenished</b> its supplies before the second leg.` |
+| `Source` | the pasted encounter sentence, verbatim (optional) |
 
 The word inside each example is wrapped in `<b></b>`. On the recognition back
 that renders as a highlight; on the production front the same span becomes the
 blank. An example without the marker is hidden on the production front so it
 never gives the answer away.
 
-Notes added before this template existed grow a production card automatically
-on the next add, but their examples have no markers — edit them in Anki and
-bold the word to get the blanks.
+With context pasted, `Example1` is the encounter sentence (cleaned up) and the
+definition covers the sense it uses; `Source` keeps your original text verbatim.
+The production card then asks you to recall the word from the very sentence
+where you first met it — the strongest retrieval cue there is.
+
+Note types created by an older deckhand are upgraded in place on the next add:
+they gain the `Source` field, the production card, and the current styling.
+Examples from before the marker convention have no `<b>`, so their production
+fronts show only the part of speech and definition — edit them in Anki and bold
+the word to get the blanks.
 
 Notes are tagged `deckhand`, so `tag:deckhand` finds everything this tool added.
 
