@@ -46,7 +46,7 @@ def raising_query(exc):
 
 async def test_returns_a_validated_card():
     with patch("deckhand.generator.query", fake_query(result_message())):
-        card = await generate_card("replenish", "claude-opus-4-8")
+        card = await generate_card("replenish", "claude-opus-5")
 
     assert card.word == "replenish"
     assert card.definition == "to fill something up again"
@@ -61,7 +61,7 @@ async def test_unmarked_headword_gets_bolded_as_a_fallback():
         "example2": "Replenish your energy with a nap.",
     }
     with patch("deckhand.generator.query", fake_query(result_message(structured_output=payload))):
-        card = await generate_card("replenish", "claude-opus-4-8")
+        card = await generate_card("replenish", "claude-opus-5")
 
     assert card.example1 == "Please <b>replenish</b> the water tank."
     assert card.example2 == "<b>Replenish</b> your energy with a nap."
@@ -72,7 +72,7 @@ async def test_unmarked_inflected_form_is_left_alone():
     # hides an unmarked example, which is safer than bolding the wrong span.
     payload = PAYLOAD | {"example2": "We replenished our stocks."}
     with patch("deckhand.generator.query", fake_query(result_message(structured_output=payload))):
-        card = await generate_card("replenish", "claude-opus-4-8")
+        card = await generate_card("replenish", "claude-opus-5")
 
     assert card.example2 == "We replenished our stocks."
 
@@ -86,7 +86,7 @@ async def test_context_is_passed_through_in_the_prompt():
 
     with patch("deckhand.generator.query", capturing_query):
         await generate_card(
-            "replenish", "claude-opus-4-8", context="  We must replenish the aquifer.  "
+            "replenish", "claude-opus-5", context="  We must replenish the aquifer.  "
         )
 
     assert prompts == ["replenish\n\nContext:\nWe must replenish the aquifer."]
@@ -100,14 +100,14 @@ async def test_no_context_means_a_bare_word_prompt():
         yield result_message()
 
     with patch("deckhand.generator.query", capturing_query):
-        await generate_card("replenish", "claude-opus-4-8")
+        await generate_card("replenish", "claude-opus-5")
 
     assert prompts == ["replenish"]
 
 
 async def test_rejects_a_blank_word():
     with pytest.raises(GenerationError, match="No word given"):
-        await generate_card("   ", "claude-opus-4-8")
+        await generate_card("   ", "claude-opus-5")
 
 
 async def test_error_result_is_surfaced():
@@ -116,7 +116,7 @@ async def test_error_result_is_surfaced():
         patch("deckhand.generator.query", fake_query(message)),
         pytest.raises(GenerationError, match="rate limit reached"),
     ):
-        await generate_card("replenish", "claude-opus-4-8")
+        await generate_card("replenish", "claude-opus-5")
 
 
 async def test_missing_structured_output_is_an_error():
@@ -125,7 +125,7 @@ async def test_missing_structured_output_is_an_error():
         patch("deckhand.generator.query", fake_query(message)),
         pytest.raises(GenerationError, match="no structured output"),
     ):
-        await generate_card("replenish", "claude-opus-4-8")
+        await generate_card("replenish", "claude-opus-5")
 
 
 async def test_incomplete_payload_is_an_error():
@@ -134,7 +134,7 @@ async def test_incomplete_payload_is_an_error():
         patch("deckhand.generator.query", fake_query(message)),
         pytest.raises(GenerationError, match="unusable card"),
     ):
-        await generate_card("replenish", "claude-opus-4-8")
+        await generate_card("replenish", "claude-opus-5")
 
 
 async def test_missing_claude_cli_is_explained():
@@ -142,13 +142,13 @@ async def test_missing_claude_cli_is_explained():
         patch("deckhand.generator.query", raising_query(ClaudeSDKError("not found"))),
         pytest.raises(GenerationError, match="claude` CLI is installed"),
     ):
-        await generate_card("replenish", "claude-opus-4-8")
+        await generate_card("replenish", "claude-opus-5")
 
 
 def test_options_strip_the_agent_harness():
     # A stray tool or the user's own settings would make this a different
     # program than the one-shot generator it is meant to be.
-    options = _build_options("claude-opus-4-8")
+    options = _build_options("claude-opus-5")
 
     assert options.tools == []
     assert options.allowed_tools == []

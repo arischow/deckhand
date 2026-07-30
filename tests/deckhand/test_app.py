@@ -46,8 +46,10 @@ def test_generate_uses_the_selected_model():
         patch.object(web.anki, "find_notes", side_effect=web.AnkiUnavailableError("down")),
     ):
         client = TestClient(web.app)
-        client.post("/generate", data={"word": "replenish", "model": "claude-haiku-4-5"})
+        # Deliberately not the default, so a pass-through is distinguishable
+        # from a fallback.
+        client.post("/generate", data={"word": "replenish", "model": "claude-opus-5"})
         # An unknown model must not reach the generator.
         client.post("/generate", data={"word": "replenish", "model": "evil-model"})
 
-    assert models == ["claude-haiku-4-5", web.settings.claude_model]
+    assert models == ["claude-opus-5", web.settings.claude_model]
