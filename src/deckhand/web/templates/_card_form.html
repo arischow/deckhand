@@ -1,4 +1,5 @@
-<form class="card" hx-post="/add" hx-target="#panel" hx-disabled-elt="find button">
+<form class="card" hx-post="/add" hx-target="#panel"
+      hx-disabled-elt="find button" hx-indicator="#add-spin">
   <h2>{{ card.word }}</h2>
 
   <div class="row">
@@ -41,6 +42,11 @@
     <button type="submit">Add to Anki</button>
     <button type="button" class="ghost"
             hx-post="/generate" hx-target="#panel"
+            hx-indicator="#spin, #panel" hx-disabled-elt="this"
             hx-vals='{"word": {{ card.word | tojson }}, "context": {{ card.source | tojson }}, "model": {{ model | tojson }}, "force": "true"}'>Redraft</button>
   </div>
+  <p id="add-spin" class="working" role="status">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>Adding to Anki&hellip;</span>
+  </p>
 </form>
