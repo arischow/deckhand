@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "deckhand",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "deckhand"],
+      "port": 8000,
+      "autoPort": true
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+[project]
+name = "deckhand"
+version = "0.1.0"
+description = "Generate English vocabulary cards with Claude and push them into Anki"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "claude-agent-sdk>=0.1.0",
+    "fastapi>=0.115.0",
+    "httpx>=0.28.0",
+    "jinja2>=3.1.4",
+    "pydantic>=2.10.0",
+    "python-multipart>=0.0.20",
+    "uvicorn>=0.34.0",
+]
+
+[project.scripts]
+deckhand = "deckhand.web.app:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.0",
+    "pytest-asyncio>=0.25.0",
+    "respx>=0.22.0",
+    "ruff>=0.16.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deckhand"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "--strict-config --strict-markers"
+asyncio_mode = "auto"

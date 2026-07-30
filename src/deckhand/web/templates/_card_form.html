@@ -1,0 +1,41 @@
+<form class="card" hx-post="/add" hx-target="#panel" hx-disabled-elt="find button">
+  <h2>{{ card.word }}</h2>
+
+  <div class="row">
+    <div class="field">
+      <label for="f-word">Word</label>
+      <input type="text" id="f-word" name="word" value="{{ card.word }}" required>
+    </div>
+    <div class="field">
+      <label for="f-pos">Part of speech</label>
+      <input type="text" id="f-pos" name="pos" value="{{ card.pos }}">
+    </div>
+  </div>
+
+  <div class="field">
+    <label for="f-ipa">IPA</label>
+    <input type="text" id="f-ipa" name="ipa" value="{{ card.ipa }}">
+  </div>
+
+  <div class="field">
+    <label for="f-definition">Definition</label>
+    <textarea id="f-definition" name="definition" required>{{ card.definition }}</textarea>
+  </div>
+
+  <div class="field">
+    <label for="f-example1">Example 1</label>
+    <textarea id="f-example1" name="example1">{{ card.example1 }}</textarea>
+  </div>
+
+  <div class="field">
+    <label for="f-example2">Example 2</label>
+    <textarea id="f-example2" name="example2">{{ card.example2 }}</textarea>
+  </div>
+
+  <div class="actions">
+    <button type="submit">Add to Anki</button>
+    <button type="button" class="ghost"
+            hx-post="/generate" hx-target="#panel"
+            hx-vals='{"word": {{ card.word | tojson }}, "force": "true"}'>Redraft</button>
+  </div>
+</form>
