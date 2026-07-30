@@ -30,7 +30,9 @@ h1 { font-size: 1.5rem; margin: 0 0 .25rem; letter-spacing: -.01em; }
   color: var(--muted); margin-bottom: 1.5rem; flex-wrap: wrap; }
 .dot { width: .5rem; height: .5rem; border-radius: 50%; flex: none; }
 .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); }
+.lookup { display: flex; flex-direction: column; gap: .5rem; }
 .search { display: flex; gap: .5rem; }
+#context { font-size: .875rem; min-height: 2.5rem; }
 input[type=text], textarea {
   width: 100%; padding: .625rem .75rem; font: inherit; color: var(--fg);
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
@@ -79,10 +81,14 @@ button:hover { filter: brightness(1.1); }
     <span>&middot;</span><span>{{ claude_model }}</span>
   </div>
 
-  <form class="search" hx-post="/generate" hx-target="#panel" hx-disabled-elt="find button">
-    <input type="text" id="word" name="word" placeholder="a word, e.g. replenish"
-           autocomplete="off" autofocus required>
-    <button type="submit">Draft</button>
+  <form class="lookup" hx-post="/generate" hx-target="#panel" hx-disabled-elt="find button">
+    <div class="search">
+      <input type="text" id="word" name="word" placeholder="a word, e.g. replenish"
+             autocomplete="off" autofocus required>
+      <button type="submit">Draft</button>
+    </div>
+    <textarea id="context" name="context" rows="2"
+              placeholder="Optional: paste the sentence where you met it &mdash; it becomes the first example and picks the sense"></textarea>
   </form>
   <p id="spin">Asking Claude&hellip;</p>
 

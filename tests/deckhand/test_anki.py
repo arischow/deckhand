@@ -3,7 +3,7 @@ import pytest
 import respx
 
 from deckhand.anki import AnkiClient, AnkiError, AnkiUnavailableError
-from deckhand.models import Card
+from deckhand.models import FIELD_NAMES, Card
 
 URL = "http://127.0.0.1:8765"
 
@@ -61,13 +61,43 @@ async def test_ensure_schema_creates_the_note_type_when_missing(client):
 
 async def test_ensure_schema_skips_create_model_when_it_already_exists(client):
     # createModel raises "Model name already exists" on a repeat call, so the
-    # existence check has to actually short-circuit.
+    # existence check has to actually short-circuit into the field check.
     with respx.mock:
-        route = respx.post(URL).mock(side_effect=[ok(1), ok(["Basic", "Deckhand English"])])
+        route = respx.post(URL).mock(
+            side_effect=[ok(1), ok(["Basic", "Deckhand English"]), ok(list(FIELD_NAMES))]
+        )
 
         await client.ensure_schema()
 
-        assert route.call_count == 2
+        assert route.call_count == 3
+        assert b'"modelFieldNames"' in route.calls[2].request.read()
+
+
+async def test_ensure_schema_adds_missing_fields_to_an_existing_note_type(client):
+    # A note type created before the Source field existed must gain it, or
+    # every addNote that carries a Source value fails.
+    old_fields = ["Word", "POS", "IPA", "Definition", "Example1", "Example2"]
+    with respx.mock:
+        route = respx.post(URL).mock(
+            side_effect=[
+                ok(1),  # createDeck
+                ok(["Deckhand English"]),  # modelNames
+                ok(old_fields),  # modelFieldNames
+                ok(None),  # modelFieldAdd
+                ok(None),  # updateModelTemplates
+            ]
+        )
+
+        await client.ensure_schema()
+
+        assert route.call_count == 5
+        field_add = httpx.Response(200, content=route.calls[3].request.read()).json()
+        assert field_add["action"] == "modelFieldAdd"
+        assert field_add["params"]["fieldName"] == "Source"
+        assert field_add["params"]["index"] == len(old_fields)
+        templates = httpx.Response(200, content=route.calls[4].request.read()).json()
+        assert templates["action"] == "updateModelTemplates"
+        assert "{{Source}}" in templates["params"]["model"]["templates"]["Recognition"]["Back"]
 
 
 async def test_add_note_payload_shape(client, card):

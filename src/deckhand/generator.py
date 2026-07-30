@@ -25,7 +25,14 @@ language. Do not repeat the headword inside the definition.
 - example1 and example2: two natural sentences using the word, in different \
 contexts. Keep them under 15 words each.
 
-If the word has several distinct common senses, card the most frequent one.\
+If the word has several distinct common senses, card the most frequent one.
+
+The learner may include the sentence or passage where they encountered the \
+word, marked "Context:". When context is given:
+- card the sense the context uses, even if another sense is more frequent
+- make example1 the context sentence itself: trim to one sentence and fix \
+typos or OCR noise, but keep the original wording
+- example2 remains your own sentence, from a different setting\
 """
 
 CARD_SCHEMA: dict[str, Any] = {
@@ -67,8 +74,11 @@ def _build_options(model: str) -> ClaudeAgentOptions:
     )
 
 
-async def generate_card(word: str, model: str) -> Card:
+async def generate_card(word: str, model: str, context: str = "") -> Card:
     """Draft a card for ``word``.
+
+    ``context`` is the sentence or passage where the learner met the word; it
+    steers Claude toward the sense used there and becomes example1.
 
     The word is passed as a prompt argument, never interpolated into a shell
     command, so input straight from the web form is safe.
@@ -77,9 +87,12 @@ async def generate_card(word: str, model: str) -> Card:
     if not word:
         raise GenerationError("No word given.")
 
+    context = context.strip()
+    prompt = f"{word}\n\nContext:\n{context}" if context else word
+
     payload: dict[str, Any] | None = None
     try:
-        async for message in query(prompt=word, options=_build_options(model)):
+        async for message in query(prompt=prompt, options=_build_options(model)):
             if isinstance(message, ResultMessage):
                 if message.is_error:
                     raise GenerationError(message.result or "Claude returned an error.")
