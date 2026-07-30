@@ -4,6 +4,6 @@
     <button type="button"
             hx-post="/generate" hx-target="#panel"
             hx-indicator="#spin, #panel" hx-disabled-elt="this"
-            hx-vals='{"word": {{ word | tojson }}, "context": {{ context | tojson }}, "force": "true"}'>Draft it anyway</button>
+            hx-vals='{"word": {{ word | tojson }}, "context": {{ context | tojson }}, "model": {{ model | tojson }}, "force": "true"}'>Draft it anyway</button>
   </div>
 </div>

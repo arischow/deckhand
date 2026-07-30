@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from deckhand.anki import AnkiClient, AnkiError, AnkiUnavailableError
-from deckhand.config import load_settings
+from deckhand.config import CLAUDE_MODELS, load_settings
 from deckhand.generator import GenerationError, generate_card
 from deckhand.models import Card
 
@@ -19,6 +19,16 @@ anki = AnkiClient(
     deck=settings.deck,
     model_name=settings.model_name,
 )
+
+# The standard choices, plus the env-configured model if it is something else.
+MODEL_CHOICES = dict(CLAUDE_MODELS)
+MODEL_CHOICES.setdefault(settings.claude_model, settings.claude_model)
+
+
+def resolve_model(requested: str) -> str:
+    """Map the form value to an allowed model; free-form input never reaches the SDK."""
+    return requested if requested in MODEL_CHOICES else settings.claude_model
+
 
 app = FastAPI(title="deckhand")
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
@@ -39,6 +49,7 @@ async def index(request: Request) -> HTMLResponse:
         {
             "anki_ok": await anki.is_available(),
             "deck": settings.deck,
+            "models": MODEL_CHOICES,
             "claude_model": settings.claude_model,
         },
     )
@@ -50,9 +61,11 @@ async def generate(
     word: Annotated[str, Form()],
     context: Annotated[str, Form()] = "",
     force: Annotated[bool, Form()] = False,
+    model: Annotated[str, Form()] = "",
 ) -> HTMLResponse:
     word = word.strip()
     context = context.strip()
+    model = resolve_model(model)
     if not word:
         return _error(request, "Type a word first.")
 
@@ -62,7 +75,9 @@ async def generate(
         try:
             if await anki.find_notes(word):
                 return templates.TemplateResponse(
-                    request, "_duplicate.html", {"word": word, "context": context}
+                    request,
+                    "_duplicate.html",
+                    {"word": word, "context": context, "model": model},
                 )
         except AnkiUnavailableError:
             pass
@@ -70,12 +85,12 @@ async def generate(
             return _error(request, str(exc))
 
     try:
-        card = await generate_card(word, settings.claude_model, context=context)
+        card = await generate_card(word, model, context=context)
     except GenerationError as exc:
         return _error(request, str(exc))
 
     card.source = context
-    return templates.TemplateResponse(request, "_card_form.html", {"card": card})
+    return templates.TemplateResponse(request, "_card_form.html", {"card": card, "model": model})
 
 
 @app.post("/add", response_class=HTMLResponse)

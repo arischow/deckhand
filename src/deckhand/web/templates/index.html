@@ -37,7 +37,13 @@ input[type=text], textarea {
   width: 100%; padding: .625rem .75rem; font: inherit; color: var(--fg);
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
 }
-input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.model { display: flex; align-items: center; gap: .5rem; align-self: flex-start;
+  font-size: .8125rem; color: var(--muted); }
+select {
+  font: inherit; font-size: .8125rem; padding: .3rem .5rem; color: var(--fg);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+}
 textarea { resize: vertical; min-height: 3.25rem; }
 button {
   padding: .625rem 1.1rem; font: inherit; font-weight: 500; cursor: pointer;
@@ -86,7 +92,6 @@ button:hover { filter: brightness(1.1); }
     {% else %}
       <span class="dot bad"></span><span>Anki not reachable &mdash; start Anki to add cards</span>
     {% endif %}
-    <span>&middot;</span><span>{{ claude_model }}</span>
   </div>
 
   <form class="lookup" hx-post="/generate" hx-target="#panel"
@@ -98,6 +103,13 @@ button:hover { filter: brightness(1.1); }
     </div>
     <textarea id="context" name="context" rows="2"
               placeholder="Optional: paste the sentence where you met it &mdash; it becomes the first example and picks the sense"></textarea>
+    <label class="model" for="model">Model
+      <select id="model" name="model">
+        {% for id, label in models.items() %}
+        <option value="{{ id }}"{% if id == claude_model %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
   </form>
   <p id="spin" class="working" role="status">
     <span class="spinner" aria-hidden="true"></span>
