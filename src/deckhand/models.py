@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field, field_validator
 
 # Field order matters: the first field is the one Anki uses for duplicate
 # detection, and it drives the order passed to createModel.
-FIELD_NAMES = ("Word", "POS", "IPA", "Definition", "Example1", "Example2")
+FIELD_NAMES = ("Word", "POS", "IPA", "Definition", "Example1", "Example2", "Source")
 
 
 class Card(BaseModel):
@@ -18,6 +18,7 @@ class Card(BaseModel):
     definition: str = Field(min_length=1)
     example1: str = ""
     example2: str = ""
+    source: str = ""
 
     @field_validator("*", mode="before")
     @classmethod
@@ -28,7 +29,15 @@ class Card(BaseModel):
         return dict(
             zip(
                 FIELD_NAMES,
-                (self.word, self.pos, self.ipa, self.definition, self.example1, self.example2),
+                (
+                    self.word,
+                    self.pos,
+                    self.ipa,
+                    self.definition,
+                    self.example1,
+                    self.example2,
+                    self.source,
+                ),
                 strict=True,
             )
         )

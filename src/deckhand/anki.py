@@ -19,6 +19,7 @@ CARD_CSS = """\
 .ipa { color: #666; font-family: "Charis SIL", "Doulos SIL", serif; }
 .definition { margin: 16px 0; }
 .example { color: #444; font-size: 17px; text-align: left; margin: 6px 0; }
+.source { color: #999; font-size: 14px; font-style: italic; text-align: left; margin-top: 14px; }
 """
 
 CARD_FRONT = '<div class="word">{{Word}}</div>'
@@ -31,6 +32,7 @@ CARD_BACK = """\
 <div class="definition">{{Definition}}</div>
 <div class="example">{{Example1}}</div>
 <div class="example">{{Example2}}</div>
+{{#Source}}<div class="source">{{Source}}</div>{{/Source}}
 """
 
 
@@ -99,6 +101,7 @@ class AnkiClient:
         # the existence check is required rather than defensive.
         existing = await self._invoke("modelNames")
         if self.model_name in existing:
+            await self._migrate_fields()
             return
 
         await self._invoke(
@@ -107,6 +110,36 @@ class AnkiClient:
             inOrderFields=list(FIELD_NAMES),
             css=CARD_CSS,
             cardTemplates=[{"Name": "Recognition", "Front": CARD_FRONT, "Back": CARD_BACK}],
+        )
+
+    async def _migrate_fields(self) -> None:
+        """Bring a note type from an older deckhand up to the current field set.
+
+        addNote fails if the payload carries a field the note type does not
+        have, so fields added to FIELD_NAMES after a user's first run must be
+        added to their existing note type too. Existing notes get the new
+        field with an empty value.
+        """
+        fields = await self._invoke("modelFieldNames", modelName=self.model_name)
+        missing = [name for name in FIELD_NAMES if name not in fields]
+        if not missing:
+            return
+
+        for offset, name in enumerate(missing):
+            await self._invoke(
+                "modelFieldAdd",
+                modelName=self.model_name,
+                fieldName=name,
+                index=len(fields) + offset,
+            )
+        # Deckhand owns this note type, so overwriting the template with the
+        # current stock one (which renders the new fields) is safe.
+        await self._invoke(
+            "updateModelTemplates",
+            model={
+                "name": self.model_name,
+                "templates": {"Recognition": {"Front": CARD_FRONT, "Back": CARD_BACK}},
+            },
         )
 
     async def find_notes(self, word: str) -> list[int]:

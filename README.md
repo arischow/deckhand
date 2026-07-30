@@ -1,7 +1,12 @@
 # deckhand
 
-A local web app for adding English vocabulary cards to Anki. Type a word, Claude
-drafts the card, you edit it, one click sends it to Anki.
+A local web app for adding English vocabulary cards to Anki. Type a word —
+ideally with the sentence where you met it — Claude drafts the card, you edit
+it, one click sends it to Anki.
+
+Pasting the encounter sentence matters: it becomes the card's first example and
+pins which sense gets carded, so the card keeps the memory hook of where you
+actually met the word instead of a generic invented example.
 
 ```
 browser ──HTMX──> FastAPI ──┬── claude CLI     (card generation)
@@ -39,6 +44,12 @@ On the first successful add, deckhand creates a `Deckhand` deck and a
 | `Definition` | to fill something up again after it has been used or emptied |
 | `Example1` | Allow me to replenish your glass. |
 | `Example2` | The team replenished its supplies before the second leg. |
+| `Source` | the pasted encounter sentence, verbatim (optional) |
+
+With context pasted, `Example1` is the encounter sentence (cleaned up) and the
+definition covers the sense it uses; `Source` keeps your original text verbatim.
+Note types created by an older deckhand gain the `Source` field automatically on
+the next add.
 
 Notes are tagged `deckhand`, so `tag:deckhand` finds everything this tool added.
 
